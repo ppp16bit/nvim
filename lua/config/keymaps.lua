@@ -1,0 +1,2 @@
+-- Keymaps are automatically loaded on the VeryLazy event
+-- Utiliza os keymaps padrao do LazyVim. Adicione novos atalhos abaixo.
