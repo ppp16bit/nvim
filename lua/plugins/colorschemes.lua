@@ -17,10 +17,22 @@ return {
     },
   },
 
+  -- Gruvbox
+  {
+    "ellisonleao/gruvbox.nvim",
+    lazy = true,
+    priority = 1000,
+    opts = {
+      contrast = "soft",
+      transparent_mode = false,
+    },
+  },
+
+  -- Tema padrão
   {
     "LazyVim/LazyVim",
     opts = {
-      colorscheme = "miasma",
+      colorscheme = "gruvbox",
     },
   },
 }

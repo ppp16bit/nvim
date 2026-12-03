@@ -12,3 +12,6 @@ vim.opt.listchars = {
   trail = "·",
   nbsp = "·",
 }
+
+vim.opt.fillchars:append({ vert = "|", eob = " " })
+require("config.appearance").setup()

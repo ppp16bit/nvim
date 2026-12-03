@@ -3,7 +3,19 @@ return {
   {
     "nvim-neo-tree/neo-tree.nvim",
     opts = {
+      default_component_configs = {
+        icon = {
+          use_filtered_colors = false,
+          provider = function(icon, node, state)
+            local default_icon = require("neo-tree.defaults").default_component_configs.icon
+            icon = default_icon.provider(icon, node, state) or icon
+            icon.highlight = "NeoTreeFileIcon"
+            return icon
+          end,
+        },
+      },
       filesystem = {
+        filtered_items = { visible = true },
         window = {
           mappings = {
             ["<leader>ut"] = function(state)
