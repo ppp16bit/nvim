@@ -1,27 +1,3 @@
-local appearance = require("config.appearance")
-local colors = appearance.colors
-local separator = "%#WinSeparator#|"
-
-local modes = {
-  n = { symbol = "[ ]", color = "blue" },
-  i = { symbol = "[+]", color = "green" },
-  v = { symbol = "[~]", color = "violet" },
-  R = { symbol = "[=]", color = "red" },
-  c = { symbol = "[:]", color = "yellow" },
-  t = { symbol = "[>]", color = "cyan" },
-}
-modes.V, modes["\22"] = modes.v, modes.v
-modes.s, modes.S, modes["\19"] = modes.v, modes.v, modes.v
-modes.r, modes["!"] = modes.R, modes.c
-
-local function current_mode()
-  return modes[vim.api.nvim_get_mode().mode:sub(1, 1)] or modes.n
-end
-
-local function location(self)
-  return ("L:%d %s%s C:%d"):format(vim.fn.line("."), separator, self:get_default_hl(), vim.fn.charcol("."))
-end
-
 return {
   {
     "folke/snacks.nvim",
@@ -63,61 +39,93 @@ return {
   {
     "nvim-lualine/lualine.nvim",
     opts = function(_, opts)
+      local bar = { fg = "#fdf6e3", bg = "#576e74" }
+      local directory_color = { fg = bar.fg, bg = "#819396" }
+      local theme = { a = directory_color, b = bar, c = bar }
+      opts.options.theme = { normal = theme, inactive = theme }
       opts.options.section_separators = ""
-      opts.options.component_separators = separator
-      opts.options.theme = function()
-        local bg = appearance.background()
-        local text = { fg = colors.text, bg = bg }
-        local sections = { a = text, b = text, c = text }
-        return { normal = sections, inactive = sections }
+      opts.options.component_separators = ""
+
+      local function directory()
+        local path = vim.fn.fnamemodify(vim.fn.getcwd(), ":~")
+        local limit = math.max(8, math.floor(vim.o.columns / 4))
+        local tree_width
+        for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+          if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "nerdtree"
+            and vim.api.nvim_win_get_position(win)[2] == 0
+            and vim.api.nvim_win_get_width(win) < vim.o.columns
+          then
+            tree_width = vim.api.nvim_win_get_width(win)
+            limit = tree_width - 2
+            break
+          end
+        end
+        if limit < 1 then
+          return string.rep(" ", tree_width)
+        end
+        if vim.fn.strdisplaywidth(path) > limit then
+          path = vim.fn.strcharpart(path, math.max(0, vim.fn.strchars(path) - limit + 1))
+          while vim.fn.strdisplaywidth(path) >= limit do
+            path = vim.fn.strcharpart(path, 1)
+          end
+          path = "<" .. path
+        end
+        local trailing = tree_width and tree_width - 1 - vim.fn.strdisplaywidth(path) or 1
+        return " " .. path:gsub("%%", "%%%%") .. string.rep(" ", trailing)
       end
 
-      local path = LazyVim.lualine.pretty_path({ filename_hl = "", modified_hl = "", readonly_icon = "" })
-      local language_names = { go = "Go", lua = "Lua", typescript = "TypeScript", typescriptreact = "TypeScript (TSX)" }
+      local function manager()
+        if vim.bo.filetype ~= "markdown" then
+          return ""
+        end
+        local tick = vim.api.nvim_buf_get_changedtick(0)
+        local cached = vim.b.statusline_manager
+        if not cached or cached.tick ~= tick then
+          local name = ""
+          for _, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+            local value = line:match("^%s*[-*]?%s*[Mm]anager:%s*(%S.-)%s*$")
+            if value then
+              name = "Manager " .. value:gsub("%%", "%%%%")
+              break
+            end
+          end
+          cached = { tick = tick, name = name }
+          vim.b.statusline_manager = cached
+        end
+        return cached.name
+      end
+
+      local function last_updated()
+        if vim.bo.buftype ~= "" then
+          return ""
+        end
+        local stamp = vim.fn.getftime(vim.api.nvim_buf_get_name(0))
+        if stamp < 0 then
+          return ""
+        end
+        local seconds = math.max(0, os.time() - stamp)
+        local age
+        if seconds < 60 then
+          age = seconds .. "s"
+        elseif seconds < 3600 then
+          age = math.floor(seconds / 60) .. "m"
+        elseif seconds < 86400 then
+          age = math.floor(seconds / 3600) .. "h"
+        else
+          age = math.floor(seconds / 86400) .. "d"
+        end
+        return ("Last updated %s (%s ago)"):format(os.date("%a, %b %d, %H:%M:%S", stamp), age)
+      end
+
       opts.sections = {
-        lualine_a = {},
+        lualine_a = { { directory, padding = 0 } },
         lualine_b = {},
-        lualine_c = {
-          {
-            function()
-              return current_mode().symbol
-            end,
-            color = function()
-              return { fg = colors[current_mode().color], gui = "bold" }
-            end,
-          },
-          "branch",
-          { path },
-        },
-        lualine_x = {
-          {
-            "diff",
-            source = function()
-              local git = vim.b.gitsigns_status_dict or {}
-              return { added = git.added, removed = git.removed }
-            end,
-            diff_color = { added = "GitSignsAdd", removed = "GitSignsDelete" },
-          },
-          {
-            "diagnostics",
-            sources = { "nvim_lsp" },
-            sections = { "error", "warn" },
-            symbols = { error = "E:", warn = "W:" },
-            diagnostics_color = { error = "DiagnosticError", warn = "DiagnosticWarn" },
-          },
-          {
-            "filetype",
-            icons_enabled = false,
-            fmt = function(ft)
-              return language_names[ft] or ft:gsub("^%l", string.upper)
-            end,
-          },
-          { location },
-        },
+        lualine_c = { { "%t", type = "stl", padding = 0 }, { manager } },
+        lualine_x = { { last_updated }, { "%l,%v", type = "stl" } },
         lualine_y = {},
-        lualine_z = {},
+        lualine_z = { { "%P", type = "stl", color = bar } },
       }
-      opts.inactive_sections = { lualine_c = { { path } }, lualine_x = { { location } } }
+      opts.inactive_sections = vim.deepcopy(opts.sections)
       opts.extensions = {}
     end,
   },

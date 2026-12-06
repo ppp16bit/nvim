@@ -22,15 +22,16 @@ local gruvbox = {
   cyan = "#427b58",
 }
 
+local solarized_line_number = "#a16432"
 local themes = {
   solarized = {
     colors = solarized,
-    background = "NeoTreeNormal",
-    line_number = solarized.separator,
-    cursor_line_number = "#657b83",
+    background = "#fbf3db",
+    line_number = solarized_line_number,
+    cursor_line_number = solarized_line_number,
   },
   -- Keep the existing UI accents while using Miasma's native backgrounds and syntax.
-  miasma = { colors = solarized, background = "NeoTreeNormal" },
+  miasma = { colors = solarized },
   gruvbox = { colors = gruvbox, line_number = gruvbox.separator },
 }
 
@@ -87,8 +88,8 @@ function M.setup()
         colors[key] = theme.colors and theme.colors[key] or hex(highlight(name).fg) or solarized[key]
       end
 
-      local bg = highlight(theme.background or "Normal").bg or highlight("Normal").bg
-      for _, name in ipairs({ "Normal", "NormalNC", "NeoTreeNormal", "NeoTreeNormalNC", "EndOfBuffer" }) do
+      local bg = theme.background or highlight("Normal").bg
+      for _, name in ipairs({ "Normal", "NormalNC", "EndOfBuffer" }) do
         local hl = highlight(name)
         hl.bg = bg
         set_hl(0, name, hl)
@@ -105,7 +106,6 @@ function M.setup()
       set_hl(0, "StatusLine", { fg = colors.text, bg = bg })
       set_hl(0, "StatusLineNC", { link = "StatusLine" })
       set_hl(0, "WinSeparator", { fg = colors.text, bg = bg })
-      set_hl(0, "NeoTreeFileIcon", { fg = highlight("NeoTreeNormal").fg or colors.text })
 
       for name, fg in pairs({ DiagnosticError = colors.red, DiagnosticWarn = colors.yellow }) do
         local hl = highlight(name)
@@ -115,15 +115,8 @@ function M.setup()
         end
       end
 
-      for name, target in pairs({
-        NeoTreeVertSplit = "WinSeparator",
-        NeoTreeWinSeparator = "WinSeparator",
-        NeoTreeSignColumn = "SignColumn",
-        NeoTreeStatusLine = "StatusLine",
-        NeoTreeStatusLineNC = "StatusLineNC",
-        NeoTreeEndOfBuffer = "EndOfBuffer",
-      }) do
-        set_hl(0, name, { link = target })
+      for _, name in ipairs({ "NERDTreeOpenable", "NERDTreeClosable" }) do
+        set_hl(0, name, { fg = colors.text })
       end
 
       for sign, fg in pairs({
